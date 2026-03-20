@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CEDEAR Trader AI</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0a0e14;
+    --surface: #111621;
+    --card: #161c2a;
+    --border: #1e2840;
+    --accent: #00d4aa;
+    --accent2: #0088ff;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --success: #22c55e;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; min-height: 100vh; }
+
+  .header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 14px 24px; display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-weight: 600; font-size: 15px; letter-spacing: 0.04em; }
+  .logo-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(0.85)} }
+
+  .header-right { display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  .status-badge { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border); background: var(--card); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); animation: pulse 2s ease-in-out infinite; }
+
+  .main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+  .btn { display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-family: var(--mono); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s; letter-spacing: 0.03em; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 600; }
+  .btn.primary:hover { background: #00b892; border-color: #00b892; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+  .stat-label { font-size: 11px; color: var(--muted); font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+  .stat-value { font-family: var(--mono); font-size: 22px; font-weight: 600; }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: var(--mono); }
+
+  .panel-grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 16px; margin-bottom: 24px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .panel-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface); }
+  .panel-title { font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .panel-badge { font-family: var(--mono); font-size: 10px; padding: 2px 8px; border-radius: 3px; border: 1px solid var(--border); color: var(--muted); }
+
+  .cedear-list { overflow-y: auto; max-height: 480px; }
+  .cedear-row { display: grid; grid-template-columns: 56px 1fr auto auto auto; align-items: center; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.1s; }
+  .cedear-row:hover { background: rgba(0,212,170,0.04); }
+  .cedear-row.selected { background: rgba(0,212,170,0.07); border-left: 2px solid var(--accent); }
+  .cedear-row.selected .ticker { color: var(--accent); }
+
+  .ticker { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+  .cedear-name { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .price { font-family: var(--mono); font-size: 12px; font-weight: 500; text-align: right; }
+  .change { font-family: var(--mono); font-size: 11px; font-weight: 500; padding: 2px 6px; border-radius: 3px; text-align: right; min-width: 56px; }
+  .change.up { background: rgba(34,197,94,0.12); color: var(--success); }
+  .change.down { background: rgba(239,68,68,0.12); color: var(--danger); }
+  .change.neutral { background: rgba(100,116,139,0.12); color: var(--muted); }
+
+  .signal { font-family: var(--mono); font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 3px; letter-spacing: 0.04em; }
+  .signal.BUY { background: rgba(34,197,94,0.15); color: var(--success); border: 1px solid rgba(34,197,94,0.3); }
+  .signal.SELL { background: rgba(239,68,68,0.15); color: var(--danger); border: 1px solid rgba(239,68,68,0.3); }
+  .signal.HOLD { background: rgba(245,158,11,0.12); color: var(--warn); border: 1px solid rgba(245,158,11,0.25); }
+  .signal.-- { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+
+  .ai-output { flex: 1; padding: 20px; overflow-y: auto; min-height: 480px; max-height: 480px; font-size: 13px; line-height: 1.7; }
+  .ai-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 440px; color: var(--muted); text-align: center; gap: 12px; }
+  .ai-placeholder-icon { font-size: 32px; opacity: 0.3; }
+  .ai-placeholder p { font-size: 12px; font-family: var(--mono); line-height: 1.6; }
+
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .analysis-block { animation: fadeIn 0.3s ease; }
+
+  .analysis-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .analysis-ticker { font-family: var(--mono); font-size: 18px; font-weight: 600; color: var(--accent); }
+  .analysis-verdict { font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 4px; letter-spacing: 0.06em; }
+  .verdict-BUY { background: rgba(34,197,94,0.18); color: var(--success); }
+  .verdict-SELL { background: rgba(239,68,68,0.18); color: var(--danger); }
+  .verdict-HOLD { background: rgba(245,158,11,0.15); color: var(--warn); }
+
+  .metric-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .metric { background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: 8px 12px; min-width: 90px; }
+  .metric-name { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 4px; }
+  .metric-val { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+
+  .thinking-dots { display: flex; gap: 5px; align-items: center; padding: 20px; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: bounce 1.2s infinite; }
+  .dot:nth-child(2){animation-delay:.2s} .dot:nth-child(3){animation-delay:.4s}
+  @keyframes bounce { 0%,80%,100%{transform:translateY(0);opacity:.4} 40%{transform:translateY(-6px);opacity:1} }
+
+  .search-bar { display: flex; align-items: center; gap: 8px; padding: 8px 18px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .search-input { background: transparent; border: none; outline: none; color: var(--text); font-family: var(--mono); font-size: 12px; flex: 1; letter-spacing: 0.04em; }
+  .search-input::placeholder { color: var(--muted); }
+
+  .filter-row { display: flex; gap: 8px; padding: 10px 18px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+  .filter-chip { font-family: var(--mono); font-size: 10px; padding: 3px 10px; border-radius: 3px; border: 1px solid var(--border); background: var(--card); color: var(--muted); cursor: pointer; transition: all 0.1s; letter-spacing: 0.04em; }
+  .filter-chip:hover, .filter-chip.active { border-color: var(--accent); color: var(--accent); background: rgba(0,212,170,0.07); }
+
+  .col-header { display: grid; grid-template-columns: 56px 1fr auto auto auto; gap: 12px; padding: 8px 18px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .col-label { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+  .col-label.right { text-align: right; }
+
+  .report-section { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 24px; }
+  .report-content { padding: 20px; font-size: 13px; line-height: 1.7; min-height: 80px; }
+
+  .top-bar { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; align-items: center; }
+
+  select.btn-select { padding: 10px 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-family: var(--mono); font-size: 12px; cursor: pointer; outline: none; }
+  select.btn-select:focus { border-color: var(--accent); }
+  option { background: var(--surface); }
+
+  .disclaimer { background: rgba(245,158,11,0.07); border: 1px solid rgba(245,158,11,0.2); border-radius: 6px; padding: 10px 16px; font-size: 11px; color: var(--warn); font-family: var(--mono); margin-bottom: 24px; }
+
+  .volume-bar { height: 3px; background: var(--border); border-radius: 2px; margin-top: 3px; }
+  .volume-fill { height: 100%; background: var(--accent2); border-radius: 2px; opacity: 0.5; }
+
+  .scrollbar-thin::-webkit-scrollbar { width: 4px; }
+  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  @media(max-width:900px){ .grid{grid-template-columns:1fr 1fr} .panel-grid{grid-template-columns:1fr} }
+  @media(max-width:600px){ .grid{grid-template-columns:1fr} .main{padding:12px} }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo"><div class="logo-dot"></div>CEDEAR TRADER AI</div>
+  <div class="header-right">
+    <div class="status-badge"><div class="status-dot"></div>BYMA ABIERTO</div>
+    <span id="clock">--:--:--</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <div class="disclaimer">
+    ⚠ Este dashboard es solo informativo. No constituye asesoramiento financiero. Los precios son simulados para demo — verificá siempre en Cocos Capital antes de operar.
+  </div>
+
+  <div class="top-bar">
+    <select class="btn-select" id="sessionType">
+      <option value="apertura">Análisis apertura (10:00)</option>
+      <option value="mediodia">Análisis mediodía (13:00)</option>
+      <option value="completo">Análisis sesión completa</option>
+    </select>
+    <button class="btn primary" onclick="runDailyReport()" id="reportBtn">
+      ⚡ GENERAR ANÁLISIS DEL DÍA
+    </button>
+  </div>
+
+  <div class="grid">
+    <div class="stat-card">
+      <div class="stat-label">CEDEARs monitoreados</div>
+      <div class="stat-value" id="totalCount">0</div>
+      <div class="stat-sub">todos los disponibles en BYMA</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Señales BUY activas</div>
+      <div class="stat-value" id="buyCount" style="color:var(--success)">0</div>
+      <div class="stat-sub">oportunidades identificadas</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Última actualización</div>
+      <div class="stat-value" id="lastUpdate" style="font-size:16px">--</div>
+      <div class="stat-sub">precios simulados / demo</div>
+    </div>
+  </div>
+
+  <div class="report-section">
+    <div class="panel-header">
+      <span class="panel-title">ANÁLISIS DIARIO IA</span>
+      <span class="panel-badge" id="reportStatus">sin análisis</span>
+    </div>
+    <div class="report-content scrollbar-thin" id="reportContent">
+      <span style="color:var(--muted);font-family:var(--mono);font-size:12px">
+        Presioná "GENERAR ANÁLISIS DEL DÍA" para que la IA analice el mercado de CEDEARs y te diga qué hacer hoy.
+      </span>
+    </div>
+  </div>
+
+  <div class="panel-grid">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">CEDEARS — BYMA</span>
+        <span class="panel-badge" id="filteredCount">250 instrumentos</span>
+      </div>
+      <div class="search-bar">
+        <span style="color:var(--muted);font-size:12px">⌕</span>
+        <input type="text" class="search-input" placeholder="Buscar ticker o empresa..." id="searchInput" oninput="filterCedeares()">
+      </div>
+      <div class="filter-row">
+        <span class="filter-chip active" onclick="setFilter(this,'all')">Todos</span>
+        <span class="filter-chip" onclick="setFilter(this,'BUY')">🟢 Compra</span>
+        <span class="filter-chip" onclick="setFilter(this,'HOLD')">🟡 Hold</span>
+        <span class="filter-chip" onclick="setFilter(this,'SELL')">🔴 Venta</span>
+        <span class="filter-chip" onclick="setFilter(this,'up')">↑ Sube</span>
+        <span class="filter-chip" onclick="setFilter(this,'down')">↓ Baja</span>
+      </div>
+      <div class="col-header">
+        <span class="col-label">Ticker</span>
+        <span class="col-label">Empresa</span>
+        <span class="col-label right">Precio $</span>
+        <span class="col-label right">Var %</span>
+        <span class="col-label right">Señal</span>
+      </div>
+      <div class="cedear-list scrollbar-thin" id="cedearList"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">ANÁLISIS INDIVIDUAL IA</span>
+        <span class="panel-badge" id="selectedTicker">seleccioná un CEDEAR</span>
+      </div>
+      <div class="ai-output scrollbar-thin" id="aiOutput">
+        <div class="ai-placeholder">
+          <div class="ai-placeholder-icon">◈</div>
+          <p>Hacé click en cualquier CEDEAR<br>de la lista para que la IA lo analice<br>y te diga si conviene operar hoy.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const CEDEARES = [
+  {t:'AAPL',n:'Apple Inc.',s:'NASDAQ'},{t:'MSFT',n:'Microsoft Corp.',s:'NASDAQ'},{t:'GOOGL',n:'Alphabet Inc.',s:'NASDAQ'},
+  {t:'AMZN',n:'Amazon.com Inc.',s:'NASDAQ'},{t:'TSLA',n:'Tesla Inc.',s:'NASDAQ'},{t:'NVDA',n:'NVIDIA Corp.',s:'NASDAQ'},
+  {t:'META',n:'Meta Platforms',s:'NASDAQ'},{t:'NFLX',n:'Netflix Inc.',s:'NASDAQ'},{t:'AMD',n:'Advanced Micro Devices',s:'NASDAQ'},
+  {t:'INTC',n:'Intel Corp.',s:'NASDAQ'},{t:'BABA',n:'Alibaba Group',s:'NYSE'},{t:'DIS',n:'Walt Disney Co.',s:'NYSE'},
+  {t:'BA',n:'Boeing Co.',s:'NYSE'},{t:'JPM',n:'JPMorgan Chase',s:'NYSE'},{t:'GS',n:'Goldman Sachs',s:'NYSE'},
+  {t:'BAC',n:'Bank of America',s:'NYSE'},{t:'WMT',n:'Walmart Inc.',s:'NYSE'},{t:'KO',n:'Coca-Cola Co.',s:'NYSE'},
+  {t:'PEP',n:'PepsiCo Inc.',s:'NASDAQ'},{t:'MCD',n:"McDonald's Corp.",s:'NYSE'},{t:'SBUX',n:'Starbucks Corp.',s:'NASDAQ'},
+  {t:'NKE',n:'Nike Inc.',s:'NYSE'},{t:'PYPL',n:'PayPal Holdings',s:'NASDAQ'},{t:'UBER',n:'Uber Technologies',s:'NYSE'},
+  {t:'SPOT',n:'Spotify Technology',s:'NYSE'},{t:'SQ',n:'Block Inc.',s:'NYSE'},{t:'COIN',n:'Coinbase Global',s:'NASDAQ'},
+  {t:'RIVN',n:'Rivian Automotive',s:'NASDAQ'},{t:'F',n:'Ford Motor Co.',s:'NYSE'},{t:'GM',n:'General Motors',s:'NYSE'},
+  {t:'XOM',n:'Exxon Mobil',s:'NYSE'},{t:'CVX',n:'Chevron Corp.',s:'NYSE'},{t:'PFE',n:'Pfizer Inc.',s:'NYSE'},
+  {t:'JNJ',n:'Johnson & Johnson',s:'NYSE'},{t:'UNH',n:'UnitedHealth Group',s:'NYSE'},{t:'ABBV',n:'AbbVie Inc.',s:'NYSE'},
+  {t:'MRK',n:'Merck & Co.',s:'NYSE'},{t:'MRNA',n:'Moderna Inc.',s:'NASDAQ'},{t:'AMGN',n:'Amgen Inc.',s:'NASDAQ'},
+  {t:'V',n:'Visa Inc.',s:'NYSE'},{t:'MA',n:'Mastercard Inc.',s:'NYSE'},{t:'AXP',n:'American Express',s:'NYSE'},
+  {t:'BRK',n:'Berkshire Hathaway',s:'NYSE'},{t:'BLK',n:'BlackRock Inc.',s:'NYSE'},{t:'MS',n:'Morgan Stanley',s:'NYSE'},
+  {t:'C',n:'Citigroup Inc.',s:'NYSE'},{t:'WFC',n:'Wells Fargo',s:'NYSE'},{t:'TGT',n:'Target Corp.',s:'NYSE'},
+  {t:'HD',n:'Home Depot Inc.',s:'NYSE'},{t:'LOW',n:"Lowe's Companies",s:'NYSE'},{t:'COST',n:'Costco Wholesale',s:'NASDAQ'},
+  {t:'T',n:'AT&T Inc.',s:'NYSE'},{t:'VZ',n:'Verizon Comm.',s:'NYSE'},{t:'TMUS',n:'T-Mobile US',s:'NASDAQ'},
+  {t:'CSCO',n:'Cisco Systems',s:'NASDAQ'},{t:'IBM',n:'IBM Corp.',s:'NYSE'},{t:'ORCL',n:'Oracle Corp.',s:'NYSE'},
+  {t:'CRM',n:'Salesforce Inc.',s:'NYSE'},{t:'ADBE',n:'Adobe Inc.',s:'NASDAQ'},{t:'NOW',n:'ServiceNow Inc.',s:'NYSE'},
+  {t:'SNOW',n:'Snowflake Inc.',s:'NYSE'},{t:'DDOG',n:'Datadog Inc.',s:'NASDAQ'},{t:'CRWD',n:'CrowdStrike Holdings',s:'NASDAQ'},
+  {t:'SHOP',n:'Shopify Inc.',s:'NYSE'},{t:'MELI',n:'MercadoLibre Inc.',s:'NASDAQ'},{t:'NU',n:'Nu Holdings',s:'NYSE'},
+  {t:'PBR',n:'Petrobras',s:'NYSE'},{t:'VALE',n:'Vale S.A.',s:'NYSE'},{t:'ITUB',n:'Itaú Unibanco',s:'NYSE'},
+  {t:'TSM',n:'Taiwan Semiconductor',s:'NYSE'},{t:'SONY',n:'Sony Group Corp.',s:'NYSE'},{t:'TM',n:'Toyota Motor Corp.',s:'NYSE'},
+  {t:'NVO',n:'Novo Nordisk',s:'NYSE'},{t:'ASML',n:'ASML Holding',s:'NASDAQ'},{t:'SAP',n:'SAP SE',s:'NYSE'},
+  {t:'SHEL',n:'Shell plc',s:'NYSE'},{t:'BP',n:'BP p.l.c.',s:'NYSE'},{t:'RIO',n:'Rio Tinto',s:'NYSE'},
+  {t:'BHP',n:'BHP Group',s:'NYSE'},{t:'GOLD',n:'Barrick Gold',s:'NYSE'},{t:'NEM',n:'Newmont Corp.',s:'NYSE'},
+  {t:'FCX',n:'Freeport-McMoRan',s:'NYSE'},{t:'DE',n:'John Deere',s:'NYSE'},{t:'CAT',n:'Caterpillar Inc.',s:'NYSE'},
+  {t:'MMM',n:'3M Co.',s:'NYSE'},{t:'GE',n:'GE Aerospace',s:'NYSE'},{t:'RTX',n:'RTX Corp.',s:'NYSE'},
+  {t:'LMT',n:'Lockheed Martin',s:'NYSE'},{t:'GD',n:'General Dynamics',s:'NYSE'},{t:'HON',n:'Honeywell Intl.',s:'NASDAQ'},
+  {t:'AMT',n:'American Tower',s:'NYSE'},{t:'PLD',n:'Prologis Inc.',s:'NYSE'},{t:'NEE',n:'NextEra Energy',s:'NASDAQ'},
+  {t:'DUK',n:'Duke Energy',s:'NYSE'},{t:'XLE',n:'Energy Select SPDR',s:'NYSE'},{t:'XLF',n:'Financial Select SPDR',s:'NYSE'},
+  {t:'XLK',n:'Tech Select SPDR',s:'NYSE'},{t:'QQQ',n:'Invesco QQQ Trust',s:'NASDAQ'},{t:'SPY',n:'SPDR S&P 500 ETF',s:'NYSE'},
+  {t:'GLD',n:'SPDR Gold Shares',s:'NYSE'},{t:'SLV',n:'iShares Silver Trust',s:'NYSE'},{t:'EWZ',n:'iShares MSCI Brazil',s:'NYSE'},
+  {t:'ARKK',n:'ARK Innovation ETF',s:'NYSE'},{t:'IWM',n:'iShares Russell 2000',s:'NYSE'},{t:'EEM',n:'iShares MSCI Emerging',s:'NYSE'},
+  {t:'TLT',n:'iShares 20+ Year Treasury',s:'NASDAQ'},{t:'VTI',n:'Vanguard Total Stock',s:'NYSE'},
+  {t:'COF',n:'Capital One Financial',s:'NYSE'},{t:'PRU',n:'Prudential Financial',s:'NYSE'},{t:'MET',n:'MetLife Inc.',s:'NYSE'},
+  {t:'ALL',n:'Allstate Corp.',s:'NYSE'},{t:'PGR',n:'Progressive Corp.',s:'NYSE'},{t:'CB',n:'Chubb Ltd.',s:'NYSE'},
+  {t:'MMC',n:'Marsh & McLennan',s:'NYSE'},{t:'AON',n:'Aon plc',s:'NYSE'},{t:'AFL',n:'Aflac Inc.',s:'NYSE'},
+  {t:'VEEV',n:'Veeva Systems',s:'NYSE'},{t:'IDXX',n:'IDEXX Laboratories',s:'NASDAQ'},{t:'ILMN',n:'Illumina Inc.',s:'NASDAQ'},
+  {t:'CRSP',n:'CRISPR Therapeutics',s:'NASDAQ'},{t:'NTLA',n:'Intellia Therapeutics',s:'NASDAQ'},
+  {t:'PHM',n:'PulteGroup Inc.',s:'NYSE'},{t:'DHI',n:'D.R. Horton',s:'NYSE'},{t:'LEN',n:'Lennar Corp.',s:'NYSE'},
+  {t:'NUE',n:'Nucor Corp.',s:'NYSE'},{t:'FCX',n:'Freeport-McMoRan',s:'NYSE'},{t:'AA',n:'Alcoa Corp.',s:'NYSE'},
+  {t:'ADM',n:'Archer-Daniels-Midland',s:'NYSE'},{t:'BG',n:'Bunge Global',s:'NYSE'},{t:'MOS',n:'The Mosaic Co.',s:'NYSE'},
+  {t:'WM',n:'Waste Management',s:'NYSE'},{t:'RSG',n:'Republic Services',s:'NYSE'},{t:'ECL',n:'Ecolab Inc.',s:'NYSE'},
+  {t:'LIN',n:'Linde plc',s:'NASDAQ'},{t:'APD',n:'Air Products',s:'NASDAQ'},{t:'SHW',n:'Sherwin-Williams',s:'NYSE'},
+  {t:'FITB',n:'Fifth Third Bancorp',s:'NASDAQ'},{t:'KEY',n:'KeyCorp',s:'NYSE'},{t:'RF',n:'Regions Financial',s:'NYSE'},
+  {t:'ALLY',n:'Ally Financial',s:'NYSE'},{t:'SYF',n:'Synchrony Financial',s:'NYSE'},{t:'DFS',n:'Discover Financial',s:'NYSE'},
+];
+
+let data = [], filtered = [], activeFilter = 'all', selectedTicker = null, analyzing = false;
+
+function rnd(a,b){return Math.random()*(b-a)+a;}
+function fmt(n){return n.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+
+function initData(){
+  const ccl = 1080+rnd(-30,30);
+  data = CEDEARES.map(c=>{
+    const base = rnd(5,450), ratio = rnd(0.9,1.1);
+    const price = base*ccl*ratio, change = rnd(-6,6), vol = rnd(0.1,1);
+    const w = Math.random();
+    const signal = w>0.72?'BUY':w>0.5?'HOLD':w>0.35?'--':'SELL';
+    return {...c,price,change,vol,signal};
+  });
+  filtered=[...data];
+  document.getElementById('totalCount').textContent=data.length;
+  document.getElementById('buyCount').textContent=data.filter(d=>d.signal==='BUY').length;
+  document.getElementById('lastUpdate').textContent=new Date().toLocaleTimeString('es-AR');
+  renderList();
+}
+
+function renderList(){
+  document.getElementById('filteredCount').textContent=filtered.length+' instrumentos';
+  document.getElementById('cedearList').innerHTML=filtered.map(c=>`
+    <div class="cedear-row${selectedTicker===c.t?' selected':''}" onclick="selectCedear('${c.t}')">
+      <span class="ticker">${c.t}</span>
+      <div><div class="cedear-name">${c.n}</div><div class="volume-bar"><div class="volume-fill" style="width:${c.vol*100}%"></div></div></div>
+      <span class="price">$${fmt(c.price)}</span>
+      <span class="change ${c.change>0.3?'up':c.change<-0.3?'down':'neutral'}">${c.change>0?'+':''}${c.change.toFixed(2)}%</span>
+      <span class="signal ${c.signal}">${c.signal}</span>
+    </div>`).join('');
+}
+
+function filterCedeares(){applyFilters(document.getElementById('searchInput').value.trim().toLowerCase(),activeFilter);}
+
+function setFilter(el,type){
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active'); activeFilter=type;
+  applyFilters(document.getElementById('searchInput').value.trim().toLowerCase(),type);
+}
+
+function applyFilters(q,type){
+  filtered=data.filter(c=>{
+    const ms=!q||c.t.toLowerCase().includes(q)||c.n.toLowerCase().includes(q);
+    const mf=type==='all'?true:type==='BUY'?c.signal==='BUY':type==='HOLD'?c.signal==='HOLD':type==='SELL'?c.signal==='SELL':type==='up'?c.change>0:c.change<0;
+    return ms&&mf;
+  });
+  renderList();
+}
+
+async function selectCedear(ticker){
+  if(analyzing)return;
+  selectedTicker=ticker; renderList();
+  document.getElementById('selectedTicker').textContent=ticker;
+  const item=data.find(d=>d.t===ticker);
+  if(!item)return;
+  const out=document.getElementById('aiOutput');
+  analyzing=true;
+
+  out.innerHTML=`
+    <div class="analysis-block">
+      <div class="analysis-header">
+        <span class="analysis-ticker">${ticker}</span>
+        <span style="font-size:12px;color:var(--muted);font-family:var(--mono)">${item.n}</span>
+      </div>
+      <div class="metric-row">
+        <div class="metric"><div class="metric-name">Precio ARS</div><div class="metric-val">$${fmt(item.price)}</div></div>
+        <div class="metric"><div class="metric-name">Variación</div><div class="metric-val" style="color:${item.change>0?'var(--success)':item.change<0?'var(--danger)':'var(--muted)'}">${item.change>0?'+':''}${item.change.toFixed(2)}%</div></div>
+        <div class="metric"><div class="metric-name">Señal</div><div class="metric-val"><span class="signal ${item.signal}">${item.signal}</span></div></div>
+        <div class="metric"><div class="metric-name">Volumen rel.</div><div class="metric-val">${(item.vol*100).toFixed(0)}%</div></div>
+      </div>
+    </div>
+    <div class="thinking-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><span style="margin-left:6px">Analizando ${ticker}...</span></div>`;
+
+  try{
+    const res=await fetch('/api/analyze',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ticker:item.t,name:item.n,price:item.price,change:item.change,vol:item.vol*100,signal:item.signal,exchange:item.s})
+    });
+    const json=await res.json();
+    const text=json.text||'Error al obtener análisis.';
+    const verdictMatch=text.match(/VEREDICTO[:\s]+([A-Z]+)/);
+    const verdict=verdictMatch?verdictMatch[1]:item.signal;
+    const formatted=text
+      .replace(/\*\*(.*?)\*\*/g,'<strong style="color:var(--muted);font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;display:block;margin-top:14px;margin-bottom:4px">$1</strong>')
+      .replace(/\n/g,'<br>');
+    out.innerHTML=`
+      <div class="analysis-block">
+        <div class="analysis-header">
+          <span class="analysis-ticker">${ticker}</span>
+          <span class="analysis-verdict verdict-${verdict}">${verdict}</span>
+          <span style="font-size:12px;color:var(--muted);font-family:var(--mono)">${item.n}</span>
+        </div>
+        <div class="metric-row">
+          <div class="metric"><div class="metric-name">Precio ARS</div><div class="metric-val">$${fmt(item.price)}</div></div>
+          <div class="metric"><div class="metric-name">Variación</div><div class="metric-val" style="color:${item.change>0?'var(--success)':item.change<0?'var(--danger)':'var(--muted)'}">${item.change>0?'+':''}${item.change.toFixed(2)}%</div></div>
+          <div class="metric"><div class="metric-name">Señal</div><div class="metric-val"><span class="signal ${item.signal}">${item.signal}</span></div></div>
+          <div class="metric"><div class="metric-name">Volumen rel.</div><div class="metric-val">${(item.vol*100).toFixed(0)}%</div></div>
+        </div>
+        <div style="font-size:13px;line-height:1.7">${formatted}</div>
+      </div>`;
+  }catch(e){
+    out.innerHTML+=`<div style="color:var(--danger);font-family:var(--mono);font-size:12px;padding:12px">Error: ${e.message}</div>`;
+  }
+  analyzing=false;
+}
+
+async function runDailyReport(){
+  const btn=document.getElementById('reportBtn');
+  const content=document.getElementById('reportContent');
+  const status=document.getElementById('reportStatus');
+  const session=document.getElementById('sessionType').value;
+  btn.disabled=true; status.textContent='generando...';
+  content.innerHTML='<div class="thinking-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><span style="margin-left:6px">Analizando mercado de CEDEARs...</span></div>';
+  const topBuys=data.filter(d=>d.signal==='BUY').slice(0,8).map(d=>`${d.t}(${d.change.toFixed(1)}%)`).join(', ');
+  const topSells=data.filter(d=>d.signal==='SELL').slice(0,5).map(d=>`${d.t}(${d.change.toFixed(1)}%)`).join(', ');
+  try{
+    const res=await fetch('/api/daily-report',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({total:data.length,buyCount:data.filter(d=>d.signal==='BUY').length,sellCount:data.filter(d=>d.signal==='SELL').length,topBuys,topSells,session})
+    });
+    const json=await res.json();
+    const text=json.text||'Error.';
+    const formatted=text
+      .replace(/\*\*(.*?)\*\*/g,'<strong style="color:var(--accent);font-family:var(--mono);font-size:11px;letter-spacing:0.06em;display:block;margin-top:14px;margin-bottom:4px">$1</strong>')
+      .replace(/\n/g,'<br>');
+    content.innerHTML=`<div style="font-size:13px;line-height:1.7;animation:fadeIn .3s ease">${formatted}</div>`;
+    status.textContent=new Date().toLocaleDateString('es-AR');
+  }catch(e){
+    content.innerHTML=`<span style="color:var(--danger);font-family:var(--mono);font-size:12px">Error: ${e.message}</span>`;
+    status.textContent='error';
+  }
+  btn.disabled=false;
+}
+
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleTimeString('es-AR');},1000);
+initData();
+setInterval(()=>{
+  data=data.map(d=>({...d,change:d.change+rnd(-0.2,0.2),price:d.price*(1+rnd(-0.001,0.001))}));
+  applyFilters(document.getElementById('searchInput').value.trim().toLowerCase(),activeFilter);
+  document.getElementById('buyCount').textContent=data.filter(d=>d.signal==='BUY').length;
+  document.getElementById('lastUpdate').textContent=new Date().toLocaleTimeString('es-AR');
+},8000);
+</script>
+</body>
+</html>
